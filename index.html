@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku por coloração de grafos</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<!-- ===== Tabuleiro e controles ===== -->
+<section class="faixa">
+  <div class="conteudo">
+    <h1>Sudoku por coloração de grafos</h1>
+    <p class="intro">Cada célula é um vértice; células da mesma linha, coluna ou bloco são vizinhas; os números 1 a 9 são as nove cores. Resolver é colorir o grafo sem que dois vizinhos tenham a mesma cor.</p>
+
+    <div class="duas-colunas">
+      <div>
+        <div id="tabuleiro" aria-label="Tabuleiro de Sudoku"></div>
+        <div class="legenda">
+          <span><i class="quadrado" style="background:#4363d8"></i>Pista (vértice já colorido)</span>
+          <span><i class="quadrado" style="background:color-mix(in srgb,#4363d8 16%,var(--fundo));box-shadow:inset 0 0 0 2px #4363d8"></i>Cor encontrada pelo algoritmo</span>
+          <span><i class="quadrado" style="border:1.5px solid var(--linha)"></i><em>Digitado por você</em></span>
+        </div>
+        <div id="teclado" aria-label="Teclado numérico"></div>
+      </div>
+
+      <div class="controles">
+        <label for="qtdPistas">Quantidade de pistas</label>
+        <div class="linha-controle">
+          <input type="range" id="qtdPistas" min="17" max="81" value="30">
+          <input type="number" id="qtdPistasNum" min="17" max="81" value="30" aria-label="Quantidade de pistas">
+        </div>
+        <label class="caixa"><input type="checkbox" id="unica"> Exigir solução única (mais lento com poucas pistas)</label>
+
+        <label for="algoritmo">Algoritmo de coloração</label>
+        <div class="linha-controle">
+          <select id="algoritmo">
+            <option value="dsatur">DSATUR + retrocesso</option>
+            <option value="ordem">Ordem fixa + retrocesso</option>
+          </select>
+        </div>
+
+        <div class="botoes">
+          <button class="botao principal" id="bGerar">Gerar tabuleiro</button>
+          <button class="botao principal" id="bResolver">Resolver</button>
+          <button class="botao" id="bAnimar">Animar coloração</button>
+          <button class="botao" id="bParar" disabled>Parar animação</button>
+          <button class="botao" id="bUnicidade">Verificar unicidade</button>
+          <button class="botao" id="bLimpar">Limpar solução</button>
+        </div>
+
+        <label for="velocidade">Velocidade da animação</label>
+        <div class="linha-controle"><input type="range" id="velocidade" min="0" max="100" value="45"></div>
+
+        <div class="numeros">
+          <div><span class="numero" id="qTempo">—</span>tempo de execução</div>
+          <div><span class="numero" id="qTentativas">—</span>tentativas de cor</div>
+          <div><span class="numero" id="qRetrocessos">—</span>retrocessos</div>
+          <div><span class="numero" id="qPistas">—</span>pistas no tabuleiro</div>
+        </div>
+        <p id="mensagem" role="status"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Desenho do grafo ===== -->
+<section class="faixa cinza">
+  <div class="conteudo">
+    <h2>O grafo por trás do tabuleiro</h2>
+    <p>Toque num vértice (ou numa célula do tabuleiro) para ver as suas 20 arestas e quais cores ele ainda pode receber.</p>
+    <div class="duas-colunas">
+      <div>
+        <div class="alternar" role="group" aria-label="Disposição do grafo">
+          <button id="bGrade" aria-pressed="true">Grade</button>
+          <button id="bCirculo" aria-pressed="false">Círculo</button>
+        </div>
+        <svg id="grafo" viewBox="0 0 600 600" role="img" aria-label="Grafo do Sudoku com 81 vértices e 810 arestas">
+          <g id="gArestas" fill="none" stroke="currentColor" stroke-opacity=".06"></g>
+          <g id="gDestaque" fill="none" stroke="var(--destaque)" stroke-width="2.2"></g>
+          <g id="gVertices"></g>
+        </svg>
+      </div>
+      <div id="detalhes"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Comparação de algoritmos ===== -->
+<section class="faixa">
+  <div class="conteudo">
+    <h2>Comparação de heurísticas no tabuleiro atual</h2>
+    <p>Com retrocesso, a heurística só muda o custo; sem retrocesso, ela pode deixar vértices sem cor.</p>
+    <button class="botao principal" id="bComparar">Comparar algoritmos</button>
+    <div id="comparacao"></div>
+  </div>
+</section>
+
+<!-- ===== Explicação ===== -->
+<section class="faixa cinza">
+  <div class="conteudo">
+    <h2>Como o Sudoku vira um problema de coloração</h2>
+    <div class="fatos">
+      <div><span class="numero">81</span>vértices, um por célula</div>
+      <div><span class="numero">810</span>arestas (81 × 20 ÷ 2)</div>
+      <div><span class="numero">20</span>vizinhos por vértice: 8 na linha, 8 na coluna, 4 só no bloco</div>
+      <div><span class="numero">χ = 9</span>cada linha é uma clique K₉, então 9 cores são o mínimo</div>
+    </div>
+    <div class="etapas">
+      <div><b>1. Saturação</b>Para cada vértice sem cor, conta quantas cores diferentes já aparecem entre os vizinhos.</div>
+      <div><b>2. Escolha</b>O DSATUR pega o vértice mais saturado; empate vai para quem tem mais vizinhos sem cor.</div>
+      <div><b>3. Cor</b>Tenta as cores livres, da menor para a maior, e passa para o próximo vértice.</div>
+      <div><b>4. Retrocesso</b>Se um vértice fica sem cor livre, desfaz a última escolha e tenta a próxima cor.</div>
+    </div>
+  </div>
+</section>
+
+<footer class="faixa"><div class="conteudo">Atividade 4 — Sudoku e Teoria dos Grafos. Código-fonte: index.html, estilo.css e sudoku.js (JavaScript puro, sem bibliotecas).</div></footer>
+
+<script src="sudoku.js"></script>
+</body>
+</html>
